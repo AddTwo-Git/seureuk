@@ -106,5 +106,12 @@
 .touch .fill #stage.tall{overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}.touch :is(.tool-hl,.tool-memo) #stage.tall{touch-action:none!important}
 .touch .single .R .ribbon{right:calc(var(--cut,0px) + 22px)}
 .phone #settings .opt:has(#look){display:none}
-.leaf.flat{width:50%;will-change:transform}.leaf.flat .page.R{left:0;width:100%;box-shadow:0 0 20px #0004}
-.cast.R.flat{background:#000;width:50%}
+/* 휴대폰의 책장: 접히는 선 하나로 만다 */
+.leaf.flat{width:50%;transform-style:flat}
+.cr,.cr-half,.cr-in,.cr-clip,.cr-back,.cr-shade,.cr-dim{position:absolute;left:0;top:0;transform-origin:0 0}
+.cr-half{overflow:hidden}.cr-half,.cr-in,.cr-shade,.cr-dim{will-change:transform}
+.cr-clip,.cr-back{overflow:hidden}
+.cr-back{background:var(--sheet);box-shadow:0 0 26px #0006}
+.cr-back canvas{position:absolute;top:0;opacity:.13}
+.cr-shade{width:100px;background:linear-gradient(to left,#0000004d,#00000012 14%,#ffffff80 34%,#0000000a 62%,#0000001f 82%,transparent)}
+.cr-dim{width:100px;background:linear-gradient(to right,#00000061,#00000024 30%,transparent)}
