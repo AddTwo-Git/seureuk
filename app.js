@@ -439,7 +439,9 @@ async function measureTrim(doc, ratio) { // 책 전체에서 고르게 뽑은 �
 }
 const midOf = n => book.trim.cx[n % 2];
 const canTrim = () => touch && single && fill && trimOn && !book.kind && book.trim?.cw < .93;
-function spills(n) { // 그림이 여백까지 찬 쪽은 잘리지 않게 통째로 보여 준다
+let whole = 0; // 두 번 눌러 통째로 보고 있는 쪽. 다른 쪽으로 넘기면 풀린다
+function unWhole() { if (whole) { whole = 0; layout(); } }
+function spills(n) { // 그림이 여백까지 차서 양옆이 화면 밖으로 나가는 쪽인지
   const b = bounds.get(n), t = book.trim; if (!b) return false;
   const [aw, ah] = touchRoom(), h = snugH(aw, ah), x = aw / (h * ratio) / 2, y = ah / h / 2, m = midOf(n), v = (t.top + t.end) / 2; // 화면에 들어오는 범위의 절반
   return b[0] < m - x || b[2] > m + x || (!tall && (b[1] < v - y || b[3] > v + y));
@@ -448,7 +450,7 @@ function snugH(aw, ah) { // 여백을 줄였을 때 쪽의 높이
   const t = book.trim, w = tall ? Math.min(aw, 640) : aw, h = w / Math.min(1, t.cw + 24 / w) / ratio;
   return tall ? h : Math.max(Math.min(ah, aw / ratio), Math.min(h, (ah - 16) / (t.end - t.top)));
 }
-const wantSnug = () => canTrim() && !spills(visible()[0]);
+const wantSnug = () => canTrim() && whole !== visible()[0]; // 넘길 때마다 크기가 달라지지 않게 모든 쪽을 같은 크기로 편다
 
 const spreadCount = () => single ? book.pages : book.coverAlone ? Math.floor(book.pages / 2) + 1 : Math.ceil(book.pages / 2);
 const spreadOf = p => single ? p - 1 : book.coverAlone ? Math.floor(p / 2) : Math.floor((p - 1) / 2);
@@ -505,7 +507,7 @@ async function openBook(id, page, mark, at) { // page: 읽던 곳 대신 펼 쪽
     const to = at ?? (mark ? (m => m?.from ?? m?.at)(book.annots.find(m => m.id === mark)) : undefined); if (to !== undefined) book.lastAt = to;
     placeAll();
   } else if (page) book.last = page;
-  bounds.clear();
+  bounds.clear(); whole = 0;
   if (touch && !b.kind && b.trim?.v !== 2) try { toast('화면에 맞게 여백을 재는 중…', null, 60000); b.trim = await measureTrim(p.doc, ratio); } catch (e) { console.error(e); b.trim = { cw: 1, v: 2 }; } finally { hideToast(); }
   paint($('reader'), await toneOf(b));
   cur = want = spreadOf(clamp(book.last, 1, book.pages));
@@ -749,6 +751,7 @@ function showSpread(wait = 0) {
     await Promise.all([ensure(l), ensure(r)]);
     if (!settled(g, c)) return;
     if (canTrim() && wantSnug() !== snug) return layout();
+    if (snug && zoom === 1 && !localStorage.wholeTip && spills(r)) { localStorage.wholeTip = 1; toast('양옆이 조금 잘린 쪽입니다. 가운데를 두 번 누르면 전체가 보입니다.'); }
     for (const p of pages) addText(p, +p.dataset.n).catch(console.error);
     // 앞뒤 장을 미리 그려 두어 넘길 때 끊기지 않게 한다
     for (const s of touch && zoom > 1.5 ? [] : [c + 1, c - 1, c + 2]) for (const n of s >= 0 && s < spreadCount() ? pagesOf(s) : []) {
@@ -896,6 +899,7 @@ let pump = null; // 넘기기 요청을 차례로 처리하는 작업
 function goSpread(s) {
   if (!book) return;
   if (flip && !flip.hurry) flip.finishNow(); // 손으로 잡고 있던 장은 제자리로
+  if (s !== cur) unWhole();
   want = clamp(s, 0, spreadCount() - 1);
   dropStale();
   // 넘어가는 중에 또 누르면 끊지 않고, 밀린 만큼 모아서 이어 넘긴다
@@ -974,7 +978,7 @@ $('desk').addEventListener('mousedown', e => {
   addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', stop);
 });
 function grabLeaf(ev, dir, x0) { // 끌기 시작한 책장을 잡는다
-    const grab = at => { settle(); if (cur + dir >= 0 && cur + dir < spreadCount()) dragFlip(at, dir, x0); };
+    const grab = at => { settle(); unWhole(); if (cur + dir >= 0 && cur + dir < spreadCount()) dragFlip(at, dir, x0); };
     if (!flip) return grab(ev);
     // 앞 장이 아직 내려앉는 중이면 자르지 않고 빠르게 마무리한 뒤 이어서 잡는다
     let last = ev, held = true;

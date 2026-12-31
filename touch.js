@@ -48,6 +48,7 @@ if (touch) (() => {
     if (zoom <= 1 && (side < .24 || side > .76)) { if (fill && bars) showBars(false); return turn(side < .5 ? -1 : 1); }
     const twice = e.timeStamp - tapAt < 320 && Math.hypot(e.clientX - tapX, e.clientY - tapY) < 40;
     clearTimeout(tapTimer); tapAt = twice ? 0 : e.timeStamp; tapX = e.clientX; tapY = e.clientY;
+    if (twice && zoom === 1 && canTrim() && !flip && (whole || spills(visible()[0]))) { whole = whole ? 0 : visible()[0]; return layout(); }
     if (twice) { if (!book.kind) setZoom(zoom > 1 ? 1 : 2.2, { x: e.clientX, y: e.clientY }); return; }
     if (fill) tapTimer = setTimeout(() => book && showBars(!bars), book.kind ? 0 : 320);
   });
