@@ -112,6 +112,7 @@
 .cr-half{overflow:hidden}.cr-half,.cr-in,.cr-shade,.cr-dim{will-change:transform}
 .cr-clip,.cr-back{overflow:hidden}
 .cr-back{background:var(--sheet);box-shadow:0 0 26px #0006}
-.cr-back canvas{position:absolute;top:0;opacity:.13}
+.cr-back canvas{position:absolute;opacity:.13}
 .cr-shade{width:100px;background:linear-gradient(to left,#0000004d,#00000012 14%,#ffffff80 34%,#0000000a 62%,#0000001f 82%,transparent)}
 .cr-dim{width:100px;background:linear-gradient(to right,#00000061,#00000024 30%,transparent)}
+.cr-front{background:var(--sheet)}.touch .fill #stage.curling{overflow:visible}

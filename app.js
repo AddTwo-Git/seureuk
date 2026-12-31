@@ -443,8 +443,9 @@ async function measureTrim(doc, ratio) { // 책 전체에서 고르게 뽑은 �
   return { v: 3, cw, ls: got.filter(g => g.b[2] - g.b[0] > cw * .85).map(g => g.b[0]), cx: [e ?? o ?? .5, o ?? e ?? .5], top: Math.min(...got.map(g => g.b[1])), end: Math.max(...got.map(g => g.b[3])) };
 }
 function midOf(n) { // 글 덩어리의 가운데. 스캔이 조금씩 밀린 쪽도 글의 왼쪽 선이 같은 자리에 오게 쪽마다 잰 값을 쓴다
-  const t = book.trim, l = bounds.get(n)?.[0];
-  return l !== undefined && t.ls.some(x => Math.abs(x - l) < .02) ? l + t.cw / 2 : t.cx[n % 2];
+  const t = book.trim, b = bounds.get(n), w = b && b[2] - b[0];
+  // 글이 폭을 거의 채운 쪽은 잰 값을 그대로 믿고, 짧은 글이나 넓은 그림은 다른 쪽에서 본 자리와 맞을 때만 믿는다
+  return b && (w > t.cw * .85 && w < t.cw * 1.08 || t.ls.some(x => Math.abs(x - b[0]) < .02)) ? b[0] + t.cw / 2 : t.cx[n % 2];
 }
 const canTrim = () => touch && single && fill && trimOn && !book.kind && book.trim?.cw < .93;
 let whole = 0; // 두 번 눌러 통째로 보고 있는 쪽. 다른 쪽으로 넘기면 풀린다
@@ -828,24 +829,26 @@ const turnEase = x => smooth(x) * .7 + clamp(x, 0, 1) * .3;
 
 /* 휴대폰의 책장: 조각내지 않고 접히는 선 하나로 만다. 선의 왼쪽은 쪽을 그대로 두고, 오른쪽은 선을 따라 뒤집어 뒷면을 보여 준다. 글줄이 어긋날 이음새가 없다 */
 function curlLeaf(n, leaf, move) { // n: 넘기는 쪽, move: 지금 놓인 자리에서 그 쪽의 자리까지의 거리
-  const sb = $('stage').getBoundingClientRect(), left = $('book').getBoundingClientRect().left + W + move, top = $('book').getBoundingClientRect().top;
+  const open = !tall && zoom === 1, sb = (open ? $('stage').parentElement : $('stage')).getBoundingClientRect(), left = $('book').getBoundingClientRect().left + W + move, top = $('book').getBoundingClientRect().top;
   const L = clamp(sb.left - left, 0, W), S = clamp(sb.right - left, L + 1, W) - L; // 화면에 보이는 만큼을 종이 한 장으로 본다
-  const mid = clamp((sb.top + sb.bottom) / 2 - top, 0, H), K = 2 * (W + H), at = (x, y) => new DOMMatrix().translate(x, y);
+  const T = Math.min(0, sb.top - top), V = Math.max(H, sb.bottom - top) - T; // 쪽이 화면보다 짧아도 종이는 화면 위아래 끝까지 이어진다
+  $('stage').classList.toggle('curling', open);
+  const mid = (sb.top + sb.bottom) / 2 - top - T, K = 2 * (W + V), at = (x, y) => new DOMMatrix().translate(x, y);
   const box = (cls, ...kids) => { const e = el('div', cls); e.append(...kids); return e; };
   const page = makePage(n, 'R'), c = cache.get(n)?.canvas, back = el('canvas');
   if (c) { back.width = Math.round(W); back.height = Math.round(H); const x = back.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, back.width, back.height); }
-  Object.assign(back.style, { left: -L + 'px', width: W + 'px', height: H + 'px' }); page.style.cssText = `left:${-L}px;width:${W}px;height:${H}px`;
+  Object.assign(back.style, { left: -L + 'px', top: -T + 'px', width: W + 'px', height: H + 'px' }); page.style.cssText = `left:${-L}px;top:${-T}px;width:${W}px;height:${H}px`;
   const shade = box('cr-shade'), sheet = box('cr-back', back, shade), inB = box('cr-in', sheet), front = box('cr-clip', page), flap = box('cr-half', inB), dim = box('cr-dim'), under = box('cr-clip', dim);
   flap.style.width = flap.style.height = K + 'px';
-  for (const e of [sheet, under, front]) Object.assign(e.style, { width: S + 'px', height: H + 'px' });
+  for (const e of [sheet, under, front]) Object.assign(e.style, { width: S + 'px', height: V + 'px' });
   for (const e of [shade, dim]) e.style.height = K + 'px';
-  const all = box('cr', under, front, flap); all.style.left = L + 'px'; leaf.append(all);
+  const all = box('cr', under, front, flap); all.style.left = L + 'px'; all.style.top = T + 'px'; front.classList.add('cr-front'); leaf.append(all);
   return {
     range: S * 1.5,
     set(t) {
       const deg = 9 * Math.sin(Math.PI * t) * Math.min(1, S / 500), fx = S + 6 - t * (S + 76); // 아래쪽 귀퉁이가 먼저 들린다
       const line = at(fx, mid).rotate(deg), A = line.translate(-K, -K / 2), inv = A.inverse(), flipX = line.multiply(new DOMMatrix([-1, 0, 0, 1, 0, 0])).multiply(line.inverse()), M = inv.multiply(flipX);
-      const lean = Math.tan(deg * Math.PI / 180), x0 = fx + lean * mid, x1 = fx - lean * (H - mid); // 남은 쪽은 돌리지 않고 잘라 내기만 해야 글자가 그대로다
+      const lean = Math.tan(deg * Math.PI / 180), x0 = fx + lean * mid, x1 = fx - lean * (V - mid); // 남은 쪽은 돌리지 않고 잘라 내기만 해야 글자가 그대로다
       front.style.clipPath = `polygon(-9px 0, ${x0}px 0, ${x1}px 100%, -9px 100%)`;
       flap.style.transform = A; inB.style.transform = M;
       const w = clamp((S - fx) * .9, 1, 150); // 말린 폭
@@ -955,7 +958,7 @@ function startFlip(from, to) {
   };
   function end(commit) {
     if (flip !== me) return;
-    cancelAnimationFrame(raf); flip = null; resumeRender();
+    cancelAnimationFrame(raf); flip = null; $('stage').classList.remove('curling'); resumeRender();
     if (commit) arrive(to); else { if (!pump) want = cur; showSpread(); }
     done();
   }
