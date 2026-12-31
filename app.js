@@ -414,7 +414,7 @@ let trimOn = true; try { trimOn = localStorage.trim !== 'off'; } catch {}
 let snug = false, tall = false, lift = 0; // snug: 여백을 줄인 상태, tall: 눕힌 휴대폰에서 한 쪽을 크게 펴고 위아래로 미는 상태, lift: 위아래로 옮긴 거리
 const bounds = new Map(); // 쪽 → 내용이 있는 곳 [왼쪽, 위, 오른쪽, 아래] (쪽 크기에 대한 비율)
 function boundsOf(c) {
-  const w = 160, h = Math.max(1, Math.round(w * c.height / c.width)), x = el('canvas', '', { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+  const w = 480, h = Math.max(1, Math.round(w * c.height / c.width)), x = el('canvas', '', { width: w, height: h }).getContext('2d', { willReadFrequently: true });
   x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data, lum = i => d[i * 4] * .3 + d[i * 4 + 1] * .59 + d[i * 4 + 2] * .11;
   const mx = Math.ceil(w * .045), my = Math.ceil(h * .035); // 스캔할 때 생긴 가장자리 줄은 보지 않는다. 그림이 가장자리까지 찼으면 이 안쪽에서도 드러난다
@@ -422,22 +422,30 @@ function boundsOf(c) {
   if (Math.min(...corner) < 205 || bg - Math.min(...corner) > 30) return [0, 0, 1, 1]; // 바탕에 색이나 그림이 깔린 쪽
   const cols = new Uint16Array(w), rows = new Uint16Array(h);
   for (let j = my; j < h - my; j++) for (let i = mx; i < w - mx; i++) if (bg - lum(j * w + i) > 30) { cols[i]++; rows[j]++; }
-  const a = cols.findIndex(v => v > 1), z = cols.findLastIndex(v => v > 1), t = rows.findIndex(v => v > 1), b = rows.findLastIndex(v => v > 1);
+  const runs = []; // 글이 있는 세로 띠. 본문과 떨어진 가는 띠(쪽 옆의 장 표시, 먼지)는 본문으로 세지 않는다
+  for (let i = 0; i < w; i++) if (cols[i] > 2) { const r = runs.at(-1); if (r && i - r[1] < w * .03) r[1] = i; else runs.push([i, i]); }
+  const thin = r => r[1] - r[0] < w * .04;
+  while (runs.length > 1 && thin(runs[0])) runs.shift();
+  while (runs.length > 1 && thin(runs.at(-1))) runs.pop();
+  const a = runs[0]?.[0] ?? -1, z = runs.at(-1)?.[1], t = rows.findIndex(v => v > 1), b = rows.findLastIndex(v => v > 1);
   return a < 0 || t < 0 ? null : [a / w, t / h, (z + 1) / w, (b + 1) / h]; // 빈 쪽은 null
 }
 async function measureTrim(doc, ratio) { // 책 전체에서 고르게 뽑은 쪽으로 글이 놓이는 자리를 잰다. 왼쪽 면과 오른쪽 면은 따로 본다
-  const N = doc.numPages, got = [], w = 240, h = Math.round(w / ratio);
+  const N = doc.numPages, got = [], w = 480, h = Math.round(w / ratio);
   for (const n of new Set(Array.from({ length: 8 }, (_, i) => clamp(Math.round(N * (.1 + i * .11)) + i % 2, 1, N)))) {
     const page = await doc.getPage(n), v = page.getViewport({ scale: 1 }), s = Math.min(w / v.width, h / v.height), c = el('canvas', '', { width: w, height: h });
     await page.render({ canvasContext: c.getContext('2d'), viewport: page.getViewport({ scale: s, offsetX: (w - v.width * s) / 2, offsetY: (h - v.height * s) / 2 }) }).promise;
     const b = boundsOf(c); if (b && b[2] - b[0] < .93) got.push({ n, b });
   }
-  if (got.length < 3) return { cw: 1, v: 2 };
+  if (got.length < 3) return { cw: 1, v: 3 };
   const mid = a => a.sort((x, y) => x - y)[a.length >> 1], wide = got.map(g => g.b[2] - g.b[0]).sort((x, y) => x - y), cw = wide[Math.floor((wide.length - 1) * .8)];
-  const side = k => { const a = got.filter(g => g.n % 2 === k && g.b[2] - g.b[0] > cw * .85).map(g => (g.b[0] + g.b[2]) / 2); return a.length ? mid(a) : null; }, e = side(0), o = side(1);
-  return { v: 2, cw, cx: [e ?? o ?? .5, o ?? e ?? .5], top: Math.min(...got.map(g => g.b[1])), end: Math.max(...got.map(g => g.b[3])) };
+  const side = k => { const a = got.filter(g => g.n % 2 === k && g.b[2] - g.b[0] > cw * .85).map(g => g.b[0] + cw / 2); return a.length ? mid(a) : null; }, e = side(0), o = side(1);
+  return { v: 3, cw, ls: got.filter(g => g.b[2] - g.b[0] > cw * .85).map(g => g.b[0]), cx: [e ?? o ?? .5, o ?? e ?? .5], top: Math.min(...got.map(g => g.b[1])), end: Math.max(...got.map(g => g.b[3])) };
 }
-const midOf = n => book.trim.cx[n % 2];
+function midOf(n) { // 글 덩어리의 가운데. 스캔이 조금씩 밀린 쪽도 글의 왼쪽 선이 같은 자리에 오게 쪽마다 잰 값을 쓴다
+  const t = book.trim, l = bounds.get(n)?.[0];
+  return l !== undefined && t.ls.some(x => Math.abs(x - l) < .02) ? l + t.cw / 2 : t.cx[n % 2];
+}
 const canTrim = () => touch && single && fill && trimOn && !book.kind && book.trim?.cw < .93;
 let whole = 0; // 두 번 눌러 통째로 보고 있는 쪽. 다른 쪽으로 넘기면 풀린다
 function unWhole() { if (whole) { whole = 0; layout(); } }
@@ -447,7 +455,7 @@ function spills(n) { // 그림이 여백까지 차서 양옆이 화면 밖으로
   return b[0] < m - x || b[2] > m + x || (!tall && (b[1] < v - y || b[3] > v + y));
 }
 function snugH(aw, ah) { // 여백을 줄였을 때 쪽의 높이
-  const t = book.trim, w = tall ? Math.min(aw, 640) : aw, h = w / Math.min(1, t.cw + 24 / w) / ratio;
+  const t = book.trim, w = tall ? Math.min(aw, 640) : aw, h = w / Math.min(1, t.cw + 36 / w) / ratio;
   return tall ? h : Math.max(Math.min(ah, aw / ratio), Math.min(h, (ah - 16) / (t.end - t.top)));
 }
 const wantSnug = () => canTrim() && whole !== visible()[0]; // 넘길 때마다 크기가 달라지지 않게 모든 쪽을 같은 크기로 편다
@@ -508,7 +516,7 @@ async function openBook(id, page, mark, at) { // page: 읽던 곳 대신 펼 쪽
     placeAll();
   } else if (page) book.last = page;
   bounds.clear(); whole = 0;
-  if (touch && !b.kind && b.trim?.v !== 2) try { toast('화면에 맞게 여백을 재는 중…', null, 60000); b.trim = await measureTrim(p.doc, ratio); } catch (e) { console.error(e); b.trim = { cw: 1, v: 2 }; } finally { hideToast(); }
+  if (touch && !b.kind && b.trim?.v !== 3) try { toast('화면에 맞게 여백을 재는 중…', null, 60000); b.trim = await measureTrim(p.doc, ratio); } catch (e) { console.error(e); b.trim = { cw: 1, v: 3 }; } finally { hideToast(); }
   paint($('reader'), await toneOf(b));
   cur = want = spreadOf(clamp(book.last, 1, book.pages));
   $('library').hidden = true; $('reader').hidden = false;
@@ -619,6 +627,10 @@ function crisp(c) {
   const x = c.getContext('2d'), s = x.getImageData(0, 0, w, h).data, out = new ImageData(w, h), d = out.data, am = (low ? .9 : .5) / 4, g = 255 / (hi - lo);
   let lit = 0, all = 0; for (let i = 1; i < s.length; i += 404) { all++; if (s[i] > 215) lit++; }
   if (lit < all / 2) return c; // 바탕이 어두운 쪽이나 사진은 그대로 둔다
+  const lit1 = new Float32Array(w), gain = new Float32Array(w), step = Math.max(1, Math.floor(h / 120)), rad = Math.ceil(w * .008); // 세로줄마다 종이 밝기를 재서 책이 접힌 곳의 그림자를 편다
+  for (let i = 0; i < w; i++) { const v = []; for (let j = 0; j < h; j += step) v.push(s[(j * w + i) * 4 + 1]); v.sort((a, b) => a - b); const m = v[Math.floor(v.length * .85)]; lit1[i] = m < 150 ? 255 : m; }
+  for (let i = 0; i < w; i++) { let m = 0, n = 0; for (let j = Math.max(0, i - rad); j <= Math.min(w - 1, i + rad); j++) { m += lit1[j]; n++; } gain[i] = 255 * n / m; }
+  for (let i = 0, p = 0; i < s.length; i += 4, p++) { const f = gain[p % w]; if (f > 1.004) { s[i] *= f; s[i + 1] *= f; s[i + 2] *= f; } }
   const L = new Uint8Array(w * h); for (let i = 0, p = 0; i < s.length; i += 4) L[p++] = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
   for (let i = 0, p = 0; i < s.length; i += 4, p++) {
     const v = L[p], r = s[i], gr = s[i + 1], bl = s[i + 2], e = p >= w && p < L.length - w ? (v * 4 - L[p - 1] - L[p + 1] - L[p - w] - L[p + w]) * am : 0;
@@ -627,6 +639,8 @@ function crisp(c) {
     d[i] = r + k; d[i + 1] = gr + k; d[i + 2] = bl + k; d[i + 3] = 255;
   }
   x.putImageData(out, 0, 0);
+  x.fillStyle = '#fff'; const mx = Math.ceil(w * .018), my = Math.ceil(h * .018); // 스캔할 때 종이 끝에 생긴 줄을 지운다
+  x.fillRect(0, 0, w, my); x.fillRect(0, h - my, w, my); x.fillRect(0, 0, mx, h); x.fillRect(w - mx, 0, mx, h);
   return c;
 }
 
@@ -779,6 +793,7 @@ function showSpread(wait = 0) {
     await Promise.all([ensure(l), ensure(r)]);
     if (!settled(g, c)) return;
     if (canTrim() && wantSnug() !== snug) return layout();
+    if (snug && !flip) setShift(shiftOf(cur)); // 방금 잰 자리로 맞춘다
     if (snug && zoom === 1 && !localStorage.wholeTip && spills(r)) { localStorage.wholeTip = 1; toast('양옆이 조금 잘린 쪽입니다. 가운데를 두 번 누르면 전체가 보입니다.'); }
     for (const p of pages) addText(p, +p.dataset.n).catch(console.error);
     // 앞뒤 장을 미리 그려 두어 넘길 때 끊기지 않게 한다
@@ -875,7 +890,7 @@ function startFlip(from, to) {
       });
       castR.style.opacity = br ? .55 * (1 - smooth(t * 1.3)) * Math.min(1, t * 12) : 0;
       castL.style.opacity = al ? .55 * smooth((t - .25) * 1.3) * Math.min(1, (1 - t) * 12) : 0;
-      setShift(s0 + (s1 - s0) * smooth(t));
+      setShift(s0 + ((touch ? shiftOf(b) : s1) - s0) * smooth(t)); // 넘기는 동안 쪽의 자리를 재면 거기로 내려앉는다
       if (!al && !single) bds[0].style.opacity = smooth((t - .5) * 4);
       bds[1].style.opacity = br ? 1 : 1 - smooth((t - .25) * 4);
       // 떠나는 쪽은 들리자마자 얇아지고, 내려앉는 쪽은 책장이 넘어오는 동안 함께 쌓인다
