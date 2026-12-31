@@ -569,7 +569,7 @@ function layout(anchor, wait = 0) { // anchor: 확대할 때 제자리에 머물
   gen++;
   showSpread(wait);
   Object.assign($('book').style, { left: '', top: '' });
-  if (book.kind) { const r = $('book').getBoundingClientRect(); Object.assign($('book').style, { left: snap(r.left) - r.left + 'px', top: snap(r.top) - r.top + 'px' }); }
+  if (book.kind || touch) { const r = $('book').getBoundingClientRect(); Object.assign($('book').style, { left: snap(r.left) - r.left + 'px', top: snap(r.top) - r.top + 'px' }); }
   if (zoom > 1 || st.classList.contains('free')) {
     const now = $('book').getBoundingClientRect();
     st.scrollLeft += now.left + fx * now.width - ax; st.scrollTop += now.top + fy * now.height - ay;
@@ -603,6 +603,31 @@ function fit(page, k) {
   return { s, ox, oy, view: page.getViewport({ scale: s * k, offsetX: ox * k, offsetY: oy * k }) };
 }
 
+/* 스캔한 쪽을 또렷하게: 옅은 글자색을 진하게, 누런 종이는 희게 하고 획의 가장자리를 세운다. 쪽마다 느낌이 달라지지 않게 늘 같은 값을 쓴다 */
+function watchScan(c) { // 쪽을 거의 다 덮는 그림이 그려지는지 지켜본다
+  const x = c.getContext('2d'), draw = x.drawImage;
+  x.drawImage = function (...a) { const m = this.getTransform(), [w, h] = a.length > 5 ? a.slice(7) : a.slice(3); if (Math.abs((m.a * m.d - m.b * m.c) * w * h) > c.width * c.height * .8) c.scan = true; return draw.apply(this, a); };
+  return x;
+}
+function crisp(c) {
+  const lo = 60, hi = 238, low = devicePixelRatio < 1.5;
+  let w = c.width, h = c.height;
+  if (low && w > W * devicePixelRatio) { // 화면 픽셀에 꼭 맞춰 줄여야 한 번 더 번지지 않는다
+    const s = el('canvas', '', { width: Math.round(W * devicePixelRatio), height: Math.round(H * devicePixelRatio) }), x = s.getContext('2d');
+    x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, s.width, s.height); c = s; w = c.width; h = c.height;
+  }
+  const x = c.getContext('2d'), s = x.getImageData(0, 0, w, h).data, out = new ImageData(w, h), d = out.data, q = w * 4, am = (low ? .9 : .5) / 4, g = 255 / (hi - lo);
+  let lit = 0, all = 0; for (let i = 1; i < s.length; i += 404) { all++; if (s[i] > 215) lit++; }
+  if (lit < all / 2) return c; // 바탕이 어두운 쪽이나 사진은 그대로 둔다
+  for (let i = 0; i < s.length; i++) {
+    if ((i & 3) === 3) { d[i] = 255; continue; }
+    const v = s[i], e = i >= q && i < s.length - q ? (v * 4 - s[i - 4] - s[i + 4] - s[i - q] - s[i + q]) * am : 0;
+    d[i] = (v + e - lo) * g;
+  }
+  x.putImageData(out, 0, 0);
+  return c;
+}
+
 let paused = []; // 책장이 움직이는 동안 미뤄 둔 그리기 작업
 function resumeRender() { const q = paused; paused = []; q.forEach(f => f()); }
 function dropStale() { // 지나쳐 버린 쪽은 그리다 말고 버린다
@@ -619,14 +644,15 @@ function ensure(n) {
   ent.p = (async () => {
     const page = await doc.getPage(n);
     if (cache.get(n) !== ent) return;
-    const k = Math.min(book.kind ? devicePixelRatio : Math.max(devicePixelRatio, 1.5), Math.sqrt((touch ? 7e6 : 16e6) / (W * H)));
-    const c = el('canvas', '', { width: Math.round(W * k), height: Math.round(H * k) });
-    ent.task = page.render({ canvasContext: c.getContext('2d'), viewport: fit(page, k).view });
+    const k = Math.min(book.kind ? devicePixelRatio : Math.max(devicePixelRatio, 1.5), Math.sqrt((!touch ? 16e6 : zoom > 1 ? 12e6 : 7e6) / (W * H)));
+    let c = el('canvas', '', { width: Math.round(W * k), height: Math.round(H * k) });
+    ent.task = page.render({ canvasContext: touch && !book.kind ? watchScan(c) : c.getContext('2d'), viewport: fit(page, k).view });
     ent.task.onContinue = go => { if (flip) paused.push(go); else go(); };
     await ent.task.promise;
     ent.done = true;
     if (cache.get(n) !== ent) return;
     if (canTrim() && !bounds.has(n)) bounds.set(n, boundsOf(c));
+    if (c.scan) { if (flip) await new Promise(ok => paused.push(ok)); if (cache.get(n) !== ent) return; c = crisp(c); }
     ent.canvas = c;
     const pe = pageEl(n);
     if (pe) { pe.querySelector(':scope>canvas')?.remove(); pe.prepend(c); }
@@ -678,7 +704,7 @@ async function addText(p, n) {
   if (g === gen && p.isConnected) p.querySelector('.hls').after(t);
 }
 
-function shiftOf(s) { const [l, r] = pagesOf(s); const h = book.kind ? snap(W / 2) : W / 2; return !l ? -h + (snug && zoom === 1 && r ? (.5 - midOf(r)) * W : 0) : !r ? h : 0; }
+function shiftOf(s) { const [l, r] = pagesOf(s); const h = book.kind || touch ? snap(W / 2) : W / 2; return !l ? -h + (snug && zoom === 1 && r ? snap((.5 - midOf(r)) * W) : 0) : !r ? h : 0; }
 const setShift = x => { $('book').style.transform = x || lift ? `translate(${x}px,${lift}px)` : ''; };
 
 const maxPile = () => fill ? 0 : Math.min(single ? 3 : touch ? 5 : 22, 3 + book.pages / 14);
