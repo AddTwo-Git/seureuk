@@ -106,3 +106,5 @@
 .touch .fill #stage.tall{overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}.touch :is(.tool-hl,.tool-memo) #stage.tall{touch-action:none!important}
 .touch .single .R .ribbon{right:calc(var(--cut,0px) + 22px)}
 .phone #settings .opt:has(#look){display:none}
+.leaf.flat{width:50%;will-change:transform}.leaf.flat .page.R{left:0;width:100%;box-shadow:0 0 20px #0004}
+.cast.R.flat{background:#000;width:50%}

@@ -826,6 +826,7 @@ const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // 끝에서 늘어지지 않고 탁 내려앉도록 직선을 섞는다
 const turnEase = x => smooth(x) * .7 + clamp(x, 0, 1) * .3;
 
+const slideWidth = () => (Math.max($('stage').clientWidth, W) + W) / 2 + 24; // 쪽이 화면 밖으로 다 나가는 거리. 그림자 폭까지
 function startFlip(from, to) {
   document.activeElement?.closest?.('.note')?.querySelector('.tx').blur();
   getSelection().removeAllRanges(); hidePop();
@@ -838,7 +839,7 @@ function startFlip(from, to) {
   const T = fill ? 0 : 44 * (1 - Math.exp(-(b - a - 1) / 28)) * W / 560, LAG = .38 - .28 * Math.min(1, T / 12); // 두꺼울수록 덜 휜다
   const src = n => { const o = el('div', 'ov'); o.style.width = W + 'px'; o.append(...overlay(n)); o.querySelectorAll('.nb,.rs').forEach(x => x.remove());
     if (book.marks.includes(n)) o.append(el('div', 'ribbon on')); return o; };
-  const ovF = src(ar), ovB = src(bl);
+  const ovF = phone ? null : src(ar), ovB = phone ? null : src(bl);
   const face = (n, ov, x, back, lap) => { // lap: 이음새가 벌어지지 않게 옆 조각과 겹치는 폭
     const f = el('div', 'face' + (back ? ' back' : '')), c = cache.get(n)?.canvas, fw = w + lap;
     f.style.width = fw + 'px';
@@ -856,7 +857,10 @@ function startFlip(from, to) {
     return [f, sh];
   };
   let parent = leaf;
-  for (let i = 0; i < STRIPS; i++) {
+  // 휴대폰: 종이를 조각내어 휘면 글줄이 어긋나 보인다. 한 쪽을 통째로, 그려 둔 그림 그대로 옆으로 민다
+  const far = slideWidth();
+  if (phone) { leaf.classList.add('flat'); castR.classList.add('flat'); leaf.append(makePage(ar, 'R')); }
+  else for (let i = 0; i < STRIPS; i++) {
     const s = el('div', 'strip'); s.style.width = w + 'px'; s.style.left = i ? w + 'px' : 0;
     const lap = i < STRIPS - 1 ? 1 + T * .07 : 0;
     const [f, fs] = face(ar, ovF, i * w, false, lap), [k, ks] = face(bl, ovB, W - (i + 1) * w - lap, true, lap);
@@ -878,6 +882,11 @@ function startFlip(from, to) {
     fwd, finished,
     set(v) { // 바깥쪽 가장자리가 먼저 들리고 안쪽이 뒤따라 휜다
       t = clamp(v, 0, 1);
+      if (phone) {
+        const x = shiftOf(b); setShift(x);
+        leaf.style.transform = `translateX(${snap(shiftOf(a) - x - far * t)}px)`; castR.style.opacity = .16 * (1 - t);
+        return;
+      }
       let prev = 0;
       if (T) leaf.style.transform = `translateZ(${-T / 2 * Math.cos(Math.PI * t) ** 2}px)`; // 시작과 끝에서 바닥 쪽과 높이를 맞춘다
       const angle = i => 180 * turnEase(t * (1 + LAG) - LAG * (1 - i / (STRIPS - 1))), bend = i => Math.sin(angle(clamp(i, 0, STRIPS - 1)) * Math.PI / 180);
@@ -900,12 +909,12 @@ function startFlip(from, to) {
     run(commit, ms = 700 + T * 7, speed = null) { // speed: 손을 뗀 순간의 속도(t/ms). 그 속도를 이어받아 천천히 내려앉는다
       const t1 = commit === fwd ? 1 : 0;
       if (!pump) want = commit ? to : from;
-      let t0 = t, dur = Math.max(speed === null ? 160 : 450, ms * Math.abs(t1 - t0)), at = performance.now(), rush = false;
+      let t0 = t, dur = phone ? Math.max(180, 380 * Math.abs(t1 - t0)) : Math.max(speed === null ? 160 : 450, ms * Math.abs(t1 - t0)), at = performance.now(), rush = false;
       const m = speed === null ? 0 : clamp(speed * (t1 > t0 ? 1 : -1) * dur / Math.max(.05, Math.abs(t1 - t0)), .3, 2);
       const glide = x => m * (x ** 3 - 2 * x * x + x) + 3 * x * x - 2 * x ** 3 + .6 * (x ** 3 - x * x);
       const step = now => {
         const x = clamp((now - at) / dur, 0, 1);
-        me.set(t0 + (t1 - t0) * (rush ? x : speed !== null ? glide(x) : t0 === 0 || t0 === 1 ? x * .7 + x * x * .3 : 1 - (1 - x) ** 2));
+        me.set(t0 + (t1 - t0) * (rush ? x : speed !== null ? glide(x) : phone ? 1 - (1 - x) ** 3 : t0 === 0 || t0 === 1 ? x * .7 + x * x * .3 : 1 - (1 - x) ** 2));
         if (x < 1) raf = requestAnimationFrame(step); else end(commit);
       };
       raf = requestAnimationFrame(step);
@@ -974,7 +983,7 @@ function dragFlip(ev, dir, x0 = ev.clientX) { // 책장을 잡고 끌어서 넘�
   const base = dir > 0 ? 0 : 1, f = startFlip(cur, cur + dir);
   let moved = false, lastX = x0, lastT = ev.timeStamp, v = 0, pace = 0; // v: px/이벤트, pace: px/ms
   // 가장자리를 잡으면 종이가 손을 따라오고, 안쪽을 잡으면 더 짧게 끌어도 넘어간다
-  const short = Math.min(1.3 * W, innerWidth * .55), range = clamp(2 * dir * (x0 - spine), short, Math.max(short, Math.min(2 * W, innerWidth * .8))), at = x => clamp(base + (x0 - x) / range, 0, 1);
+  const short = Math.min(1.3 * W, innerWidth * .55), range = phone ? slideWidth() : clamp(2 * dir * (x0 - spine), short, Math.max(short, Math.min(2 * W, innerWidth * .8))), at = x => clamp(base + (x0 - x) / range, 0, 1);
   const move = e => {
     if (Math.abs(e.clientX - x0) > 4) moved = true;
     v = v * .6 + (e.clientX - lastX) * .4;
@@ -987,7 +996,7 @@ function dragFlip(ev, dir, x0 = ev.clientX) { // 책장을 잡고 끌어서 넘�
     if (flip !== f) return;
     const gone = Math.abs(at(e.clientX) - base);
     if (e.timeStamp - lastT > 80) v = pace = 0; // 멈췄다가 놓은 경우
-    const go = e.type === 'pointerup' && (!moved || (Math.abs(v) > 3 ? Math.sign(v) === -dir : gone > .25));
+    const go = e.type === 'pointerup' && (!moved || (Math.abs(v) > 3 ? Math.sign(v) === -dir : gone > (phone ? .18 : .25)));
     if (moved) f.run(go, 1250, -pace / range); else f.run(go);
   };
   $('reader').classList.add('grabbing');
