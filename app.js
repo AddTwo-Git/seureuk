@@ -616,13 +616,15 @@ function crisp(c) {
     const s = el('canvas', '', { width: Math.round(W * devicePixelRatio), height: Math.round(H * devicePixelRatio) }), x = s.getContext('2d');
     x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, s.width, s.height); c = s; w = c.width; h = c.height;
   }
-  const x = c.getContext('2d'), s = x.getImageData(0, 0, w, h).data, out = new ImageData(w, h), d = out.data, q = w * 4, am = (low ? .9 : .5) / 4, g = 255 / (hi - lo);
+  const x = c.getContext('2d'), s = x.getImageData(0, 0, w, h).data, out = new ImageData(w, h), d = out.data, am = (low ? .9 : .5) / 4, g = 255 / (hi - lo);
   let lit = 0, all = 0; for (let i = 1; i < s.length; i += 404) { all++; if (s[i] > 215) lit++; }
   if (lit < all / 2) return c; // 바탕이 어두운 쪽이나 사진은 그대로 둔다
-  for (let i = 0; i < s.length; i++) {
-    if ((i & 3) === 3) { d[i] = 255; continue; }
-    const v = s[i], e = i >= q && i < s.length - q ? (v * 4 - s[i - 4] - s[i + 4] - s[i - q] - s[i + q]) * am : 0;
-    d[i] = (v + e - lo) * g;
+  const L = new Uint8Array(w * h); for (let i = 0, p = 0; i < s.length; i += 4) L[p++] = (s[i] * 77 + s[i + 1] * 150 + s[i + 2] * 29) >> 8;
+  for (let i = 0, p = 0; i < s.length; i += 4, p++) {
+    const v = L[p], r = s[i], gr = s[i + 1], bl = s[i + 2], e = p >= w && p < L.length - w ? (v * 4 - L[p - 1] - L[p + 1] - L[p - w] - L[p + w]) * am : 0;
+    let k = (v + e - lo) * g - v; // 밝기만 옮겨 색조를 지킨다
+    if (k > 0) k *= clamp(1.5 - (Math.max(r, gr, bl) - Math.min(r, gr, bl)) / 12, 0, 1); // 색 글자는 옅어지지 않게 밝히지 않는다
+    d[i] = r + k; d[i + 1] = gr + k; d[i + 2] = bl + k; d[i + 3] = 255;
   }
   x.putImageData(out, 0, 0);
   return c;
