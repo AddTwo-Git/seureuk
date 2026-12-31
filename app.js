@@ -4,7 +4,8 @@ const el = (tag, cls, props) => Object.assign(document.createElement(tag), cls ?
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const COLORS = { yellow: ['노랑', '#ffe45c'], green: ['초록', '#a6ec8c'], pink: ['분홍', '#ffb3cf'], blue: ['파랑', '#a3d8ff'] };
 // 손가락으로 쓰는 기기. 터치 화면이 달린 윈도우 PC와 스륵.exe는 지금까지처럼 마우스 방식으로 쓴다. 손동작은 touch.js, 모양은 touch.css
-const touch = !window.chrome?.webview && (window.name === 'touch-preview' || matchMedia('(hover:none) and (pointer:coarse)').matches); // touch-preview: mockup/iphone18pro.html
+const narrow = location.protocol.startsWith('http') && innerWidth < 700; // 웹 주소로 연 좁은 창은 마우스를 써도 휴대폰 모양으로 보여 준다
+const touch = !window.chrome?.webview && (narrow || window.name === 'touch-preview' || matchMedia('(hover:none) and (pointer:coarse)').matches); // touch-preview: mockup/iphone18pro.html
 document.documentElement.classList.toggle('touch', touch);
 let single = false;   // 세로 화면에서는 한 쪽씩 편다
 let pinching = false; // 두 손가락으로 확대하는 중
@@ -397,7 +398,9 @@ async function addFiles(files) {
 
 /* ───────── 읽기 상태 ───────── */
 let book = null, pdf = null;      // 저장되는 책 정보 / 열린 문서
-let fill = false; try { fill = localStorage.look ? localStorage.look === 'fill' : touch && Math.min(screen.width, screen.height) < 600; } catch {} // 꽉 차게 보기. 휴대폰은 처음부터 꽉 차게 편다
+const phone = touch && (narrow || window.name === 'touch-preview' || Math.min(screen.width, screen.height) < 600); // 휴대폰은 늘 화면을 꽉 채운 한 쪽만 보여 준다. 책 모양과 두 쪽 보기는 없다
+document.documentElement.classList.toggle('phone', phone);
+let fill = phone; try { fill ||= localStorage.look === 'fill'; } catch {} // 꽉 차게 보기
 let ratio = .7, W = 0, H = 0;     // 한 쪽의 가로세로비와 화면 크기
 let zoom = 1, cur = 0, want = 0;  // 배율, 보이는 펼침, 가려는 펼침
 let gen = 0, nav = 0;             // 크기 변경 세대, 이동 요청 번호
@@ -576,15 +579,15 @@ function touchRoom() { const st = $('stage'); return [st.clientWidth - (fill ? 0
 function fitTouch() {
   const wrap = $('stage').parentElement, was = single, old = fill;
   fill = wantFill || wrap.clientHeight < 480; // 눕힌 휴대폰은 높이가 낮아 늘 꽉 차게 보인다
-  $('btnLook').hidden = wrap.clientHeight < 480;
-  single = wrap.clientHeight >= wrap.clientWidth && (fill || wrap.clientWidth < 700); // 태블릿은 세워 들어도 책처럼 볼 때 양쪽을 다 편다
+  $('btnLook').hidden = phone || wrap.clientHeight < 480;
+  single = phone || wrap.clientHeight >= wrap.clientWidth && (fill || wrap.clientWidth < 700); // 태블릿은 세워 들어도 책처럼 볼 때 양쪽을 다 편다
   tall = wrap.clientHeight < 480 && wrap.clientWidth > wrap.clientHeight && !book.kind; if (tall) single = true; // 눕힌 휴대폰에 두 쪽을 넣으면 글자가 너무 작다
   $('btnTrim').hidden = !(single && fill && book.trim?.cw < .93); $('btnTrim').setAttribute('aria-checked', trimOn);
   $('reader').classList.toggle('fill', fill); $('reader').classList.toggle('single', single);
   if (fill !== old) { drawLook(); syncBars(); }
   let moved = was !== single;
   if (book.kind) {
-    const [aw, ah] = touchRoom(), pw = aw / (single ? 1 : 2), k = Math.min(1, 520 / pw), w = Math.round(pw * k), h = Math.max(200, Math.round(Math.min(ah * k, fill || single ? Infinity : w * 1.45))); // 펼친 책이 길쭉해지지 않게 한다
+    const [aw, ah] = touchRoom(), pw = aw / (single ? 1 : 2), k = Math.min(1, (phone && aw > ah ? 800 : 520) / pw), w = Math.round(pw * k), h = Math.max(200, Math.round(Math.min(ah * k, fill || single ? Infinity : w * 1.45))); // 펼친 책이 길쭉해지지 않게 한다
     if (Math.abs(w - PW) > 1 || Math.abs(h - PH) > 1) { setPaper(w, h); pdf.doc.layout(pdf.doc.type); placeAll(); cache.clear(); showTotal(); moved = true; }
     ratio = PW / PH;
   }
@@ -1365,6 +1368,7 @@ function toast(msg, act, ms = act ? 3000 : clamp(800 + msg.length * 60, 1600, 40
 /* ───────── 보기: 책처럼 / 꽉 차게 ───────── */
 let fillHint = false, wantFill = fill; // wantFill: 사용자가 고른 보기. 눕힌 휴대폰에서는 fill과 다를 수 있다
 function setFill(on) {
+  if (phone) return;
   if (on === fill) return;
   fill = wantFill = on; try { localStorage.look = on ? 'fill' : 'book'; } catch {} drawLook();
   if (!book) return;

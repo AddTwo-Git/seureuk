@@ -105,3 +105,4 @@
 .touch .single .tall #book{margin:0 calc(var(--w)*-1)}
 .touch .fill #stage.tall{overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}.touch :is(.tool-hl,.tool-memo) #stage.tall{touch-action:none!important}
 .touch .single .R .ribbon{right:calc(var(--cut,0px) + 22px)}
+.phone #settings .opt:has(#look){display:none}
