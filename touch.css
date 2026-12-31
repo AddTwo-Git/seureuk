@@ -1,0 +1,107 @@
+/* 손가락으로 쓰는 기기(아이폰, 아이패드, 안드로이드). 모든 규칙은 .touch 안에서만 듣는다. 윈도우 앱은 style.css만 따른다 */
+.touch{--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--rt:env(safe-area-inset-right,0px);--dock:112px;
+  -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.touch body{height:100dvh;font-size:16px;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none}
+.touch :is(.textLayer,input,.note .tx){-webkit-user-select:text}
+.touch input{font-size:16px!important} /* 이보다 작으면 사파리가 화면을 확대한다 */
+.touch .by-mouse,.touch kbd{display:none}.touch .by-touch{display:inline}
+/* 손가락에는 올려놓기가 없어, 누른 뒤 색이 남지 않게 한다 */
+.touch button:hover:not(:active):not([aria-pressed=true]):not([aria-current=true]):not([aria-selected=true]):not(.primary):not(#btnCover):not(.dot):not(.more){background:none}
+.touch .open:hover .cover{transform:none}
+.touch :is(#menu,.menu)>button{height:46px}.touch #menu{top:calc(54px + var(--t));right:calc(6px + var(--rt))}
+.touch .menu .colors button{width:40px;height:40px}
+.touch .dlg button:not(#btnCover){min-height:44px}
+.touch .seg button{height:38px}.touch .tabs::before{height:38px}
+.touch #toast{bottom:calc(24px + var(--b))}.touch #reader:not([hidden])~#toast{bottom:calc(var(--dock) + 14px + var(--b))}
+
+/* 책장 */
+.touch #library{padding:var(--t) var(--rt) 0 var(--l)}
+.touch .lib-body{padding-bottom:calc(32px + var(--b));-webkit-overflow-scrolling:touch}
+.touch .more{padding:10px;opacity:1}
+#install{margin:0 0 18px;padding:14px 16px;border-radius:var(--rm);background:var(--on);font-size:15px;line-height:1.55;word-break:keep-all}#install b{display:block;margin-bottom:2px}
+@media(max-width:700px){
+  .touch #library{flex-direction:column}
+  .touch .lib-main{display:contents}
+  .touch .lib-head{order:1;position:static;height:auto;flex:none;display:grid;grid-template-columns:1fr auto;gap:0 8px;padding:6px 8px 8px 0}
+  .touch .lib-head::before{display:none}
+  .touch .lib-head h1{font-size:24px;padding-left:20px;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .touch .lib-head .trail{grid-column:2;grid-row:1}.touch #sort,.touch #btnOpen{height:44px;margin-top:4px}.touch #sort{width:auto;font-size:14px;gap:8px;padding:0 10px}.touch #btnOpen{padding:0 10px 0 6px;margin:4px 0 0;font-size:15px}
+  .touch .lib-head .search{grid-column:1/-1;width:auto;height:44px;margin:4px 8px 0 16px}
+  /* 분류는 옆으로 미는 한 줄 */
+  .touch #views{order:2;width:100%;flex-direction:row;align-items:center;gap:4px;padding:4px 0 8px 16px;background:none;box-shadow:none;overflow:auto hidden;scrollbar-width:none}
+  .touch #views::-webkit-scrollbar{display:none}
+  .touch #views h2{display:none}.touch #tags{display:contents}
+  .touch #views button{width:auto;height:40px;margin:0!important;padding:0 13px;gap:7px;font-size:15px;flex:none}
+  .touch #views button :is(span,em){display:inline}.touch #views button svg{display:none}.touch #views em{margin-left:0}
+  .touch #views #newTag svg{display:block}.touch #newTag{padding-left:9px!important}
+  .touch #views #libSet{position:sticky;right:0;margin-left:auto!important;width:52px;height:44px;padding:0;justify-content:center;border-radius:0;background:linear-gradient(to right,transparent,var(--paper) 25%)!important}
+  .touch #views #libSet svg{display:block}.touch #views #libSet span{display:none}
+  .touch .lib-body{order:3;min-height:0;padding:8px 16px calc(32px + var(--b))}
+  .touch #shelf{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:24px 16px}
+  .touch .book-card .slot{height:auto;aspect-ratio:1/1.42}.touch .book-card .cover{width:100%;max-height:100%}
+  .touch .book-card b{font-size:14px;margin-top:9px}
+  .touch .book-card .more{top:auto;bottom:-10px;right:-6px;background:none;box-shadow:none;color:var(--dim)}.touch .book-card small{padding-right:26px}
+  .touch .hero{margin-bottom:26px}
+  .touch .hero .open{display:grid;grid-template-columns:auto 1fr;gap:14px 18px;padding:18px;min-height:0;align-items:center}
+  .touch .hero .cover{width:84px}.touch .hero .txt b{font-size:18px;padding-right:26px}
+  .touch .hero .primary{grid-column:1/-1;height:46px;justify-content:center}
+  .touch .hero .more{top:8px;right:8px;background:none;box-shadow:none}
+  .touch #empty{padding-top:5vh;font-size:15px;word-break:keep-all}
+}
+
+/* 읽기 화면: 위에는 제목 줄, 아래에는 쪽 막대와 도구 */
+.touch .bar{height:calc(52px + var(--t));padding:var(--t) var(--rt) 0 var(--l);grid-template-columns:minmax(0,1fr) auto;gap:0}
+.touch .lead{width:100%}.touch :is(#btnBack,#btnList,.grp .ic){width:46px}
+.touch .info{flex:1;justify-content:center;padding:0 4px}.touch .name{max-width:100%}.touch .name b{font-size:15px}
+.touch .pg{font-size:13px;display:inline-grid}.touch .pg input{font-size:13px!important;width:calc((2*var(--d,3) + 1.6)*1ch + 8px);height:22px;margin-block:-2px}
+.touch .pg input:focus{font-size:16px!important;width:72px}
+.touch #stage{inset:calc(52px + var(--t)) var(--rt) calc(var(--dock) + var(--b)) var(--l);touch-action:none}
+.touch #desk{padding:0}.touch .zoomed #desk{padding:10px}
+.touch #stage.zoomed{touch-action:pan-x pan-y;scrollbar-width:none;bottom:calc(var(--dock) + var(--b))!important}
+.touch :is(.tool-hl,.tool-memo) #stage{touch-action:none}
+.touch .fill #stage{inset:var(--t) var(--rt) var(--b) var(--l)!important}
+.touch .fill .zoomed #desk{padding:0}
+.touch .single #book{margin:0 calc(var(--w)/-2)} /* 오른쪽 자리의 한 쪽만 자리를 차지한다 */
+/* 한 쪽만 펼 때는 책등에서 잘린 반쪽이 아니라, 네 변이 고른 표지에 놓인 한 장으로 보이게 한다 */
+.touch .single :is(.page,.ov).R::after{background:none}.touch .single .page.R{border-radius:3px}
+.touch .single .board.R{inset:-8px -8px -8px calc(50% - 8px);border-radius:11px}
+.touch .single .stack.R{top:1px;bottom:-2px;border-radius:3px}
+.touch .single .face{background:var(--sheet)}
+.touch .face,.touch .face.back{-webkit-backface-visibility:hidden}
+.touch .ribbon:not(.on){display:none}
+.touch .dock{position:absolute;inset:auto 0 0;z-index:21;padding:6px calc(10px + var(--rt)) calc(8px + var(--b)) calc(10px + var(--l));display:flex;flex-direction:column;gap:6px;transition:opacity .18s,visibility .18s;pointer-events:none}
+.touch .dock>*{pointer-events:auto}.touch .row{display:flex;justify-content:space-between;gap:8px}
+.touch .foot{position:static;height:46px;margin:0;transform:none;visibility:visible;padding:0 2px}.touch .foot .ic{width:46px;height:42px}
+.touch #slider{height:44px}.touch #slider::-webkit-slider-thumb{width:22px;height:22px;margin-top:-9px}.touch #ticks i{top:6px}
+.touch .tools,.touch .zcap{height:46px}.touch #zoomSide{position:static}.touch #btnType{width:46px;height:46px}
+.touch .tools .seg button{width:50px!important;height:40px}.touch .tools svg{width:22px;height:22px}
+.touch .zcap button{width:46px;height:40px}
+.touch #btnMark{display:inline-flex}.touch :is(#modeFlip,#modeHand,#btnCenter),.touch #reader:not(.text) .zcap{display:none}
+.touch #btnMark[aria-pressed=true]{color:var(--red);background:none}.touch #btnMark[aria-pressed=true] svg{fill:currentColor}
+.touch .dots .dot{padding:9px}.touch .dots .dot::before{width:22px;height:22px}
+.touch .row:has(#colors:not([hidden])) #zoomSide{display:none}
+.touch .fill:not(.chrome) .dock{opacity:0;visibility:hidden}.touch .fill:not(.top) .lead{opacity:0;visibility:hidden}
+.touch .fill:not(.chrome) .dock *{visibility:hidden}
+.touch #type{left:10px;right:10px;width:auto;max-width:420px;margin-left:auto;bottom:calc(var(--dock) + var(--b))}
+@media(min-width:700px){
+  .touch{--dock:60px}
+  .touch .dock{flex-direction:row;align-items:center}.touch .foot{flex:1;min-width:0}.touch .row{flex:none}
+}
+/* 목록은 책 위에 겹쳐 나온다 */
+.touch #panel{position:absolute;left:0;top:0;bottom:0;z-index:25;width:min(330px,86vw);padding:calc(52px + var(--t)) 0 0 var(--l);box-shadow:0 0 0 100vmax #1d2a2440,0 0 24px #1d2a2440}
+.touch #reader:has(#panel:not([hidden])) .bar{pointer-events:none}.touch #reader:has(#panel:not([hidden])) .lead{pointer-events:auto}
+.touch #reader:has(#panel:not([hidden])) .info{visibility:hidden}
+.touch #list{padding-bottom:calc(16px + var(--b))}.touch .toc{height:46px}.touch .it .go{padding:12px 10px}.touch .it .x{padding:13px}
+.touch .single .th{display:inline-block;width:50%;padding:8px}.touch .single .th .two{width:max-content;min-width:60px;margin-inline:auto}.touch .single .th .two i.no{display:none}.touch .single .th .two i+i{border:0}
+/* 메모와 고른 글자 메뉴 */
+.touch .note .nb{height:44px}.touch .nb .dot{padding:8px}.touch .nb .grip{padding:10px}.touch .nb button{padding:9px}.touch .note .nb.under{bottom:auto;top:100%}
+.touch .note:hover:not(:focus-within):not(.drag) .nb{display:none}.touch .note .rs{width:26px;right:-13px}.touch .note:not(:focus-within) .rs{display:none}
+.touch #pop{padding:5px}.touch #pop .dot{padding:9px}.touch #pop .dot::before{width:24px;height:24px}.touch #pop button:not(.dot){height:42px;padding:0 14px}
+.touch #pic{touch-action:pinch-zoom}
+.touch .dock .tools .seg{background:none;padding:0;border-radius:0}
+.touch .page>canvas{pointer-events:none}
+/* 여백 줄이기: 쪽이 화면보다 커도 가운데에 두고 넘친 여백은 잘라 낸다 */
+.touch .single .snug #book{margin:calc(var(--h)/-2) calc(var(--w)*-1)}
+.touch .single .tall #book{margin:0 calc(var(--w)*-1)}
+.touch .fill #stage.tall{overflow:hidden auto;touch-action:pan-y;scrollbar-width:none}.touch :is(.tool-hl,.tool-memo) #stage.tall{touch-action:none!important}
+.touch .single .R .ribbon{right:calc(var(--cut,0px) + 22px)}

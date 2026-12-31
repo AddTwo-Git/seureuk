@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>스륵</title>
+<link rel="icon" href="icon.svg?v=5" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="touch.css">
+<link rel="manifest" href="site.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="스륵">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#eaece5">
+<meta name="robots" content="noindex">
+</head>
+<body>
+
+<main id="library">
+  <nav id="views" aria-label="책장 분류">
+    <h2>책장</h2>
+    <button data-view="all" title="전체"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4zM16.500 4.800l3.500-.800 2 15-3.500.800z"/></svg><span>전체</span><em></em></button>
+    <button data-view="reading" title="독서 중"><svg viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg><span>독서 중</span><em></em></button>
+    <button data-view="done" title="완독"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg><span>완독</span><em></em></button>
+    <h2>내가 남긴 것</h2>
+    <button data-view="marks" title="책갈피"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-5-6 5z"/></svg><span>책갈피</span><em></em></button>
+    <button data-view="hl" title="형광펜"><svg viewBox="0 0 24 24"><path d="M4 20h7M14.500 4.500l5 5L11 18H6v-5z"/></svg><span>형광펜</span><em></em></button>
+    <button data-view="note" title="메모"><svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4zM14 20v-6h6M8 9h8M8 13h3"/></svg><span>메모</span><em></em></button>
+    <h2>태그</h2>
+    <div id="tags"></div>
+    <button id="newTag" title="새 태그"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>새 태그</span></button>
+    <button id="libSet" title="설정"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>설정</span></button>
+  </nav>
+  <div class="lib-main">
+    <header class="lib-head">
+      <h1 id="viewName">전체</h1>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><input id="search" type="search" placeholder="책 이름 찾기" aria-label="책 이름 찾기" autocomplete="off" spellcheck="false"></label>
+      <div class="trail">
+      <button id="sort" value="opened" aria-haspopup="menu" aria-expanded="false"><span></span><svg viewBox="0 0 12 8"><path d="M1 1.500l5 5 5-5"/></svg></button>
+      <button class="primary" id="btnOpen"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>파일 열기</button>
+      <div class="win"><button data-win="min" title="최소화" aria-label="최소화"><svg viewBox="0 0 10 10"><path d="M0 5.500h10"/></svg></button><button data-win="max" title="최대화" aria-label="최대화"><svg viewBox="0 0 10 10"><path class="one" d="M.500.500h9v9h-9z"/><path class="two" d="M.500 2.500h7v7h-7zM2.500 2.500v-2h7v7h-2"/></svg></button><button data-win="close" title="닫기" aria-label="닫기"><svg viewBox="0 0 10 10"><path d="M.500.500l9 9M9.500.500l-9 9"/></svg></button></div>
+      </div>
+    </header>
+    <div class="lib-body">
+      <div id="hero"></div>
+      <p id="found" role="status" hidden></p>
+      <div id="shelf"></div>
+      <div id="allNotes"></div>
+      <div id="empty" hidden>
+        <div class="blank"><i></i><i></i></div>
+        <p class="big">첫 책을 펼쳐 보세요</p>
+        <p><span class="by-mouse">PDF, txt, md 파일을 이 창에 끌어다 놓거나 위의 파일 열기를 눌러 주세요.</span><span class="by-touch">위의 파일 열기를 눌러 PDF, txt, md 파일을 골라 주세요.</span><br>원본 파일은 바뀌지 않습니다.</p>
+      </div>
+    </div>
+  </div>
+</main>
+
+<main id="reader" hidden>
+  <header class="bar">
+    <div class="lead">
+      <button id="btnBack" class="ic" title="책장으로 (Esc)" aria-label="책장으로"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="btnList" class="ic" aria-pressed="false" title="쪽, 책갈피, 형광펜, 메모 목록 (L)" aria-label="쪽, 책갈피, 형광펜, 메모 목록"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM9 5v14"/></svg></button>
+      <div class="info"><div class="name"><b id="title"></b>
+        <label class="pg"><input id="pageInput" inputmode="numeric" aria-label="쪽 번호" title="쪽 번호를 입력하면 그 쪽으로 갑니다"><i>/</i><span><span id="total"></span>쪽</span></label></div></div>
+    </div>
+    <div class="tools" role="toolbar" aria-label="마우스로 할 일">
+      <div class="seg">
+        <button id="modeFlip" aria-label="넘기기" aria-pressed="true" title="끌면 책장이 넘어갑니다 (V)"><svg viewBox="0 0 24 24"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button>
+        <button id="modeHand" aria-label="이동" aria-pressed="false" title="끌면 책이 움직입니다 (V)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.500V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.800 0-4.500-.860-5.990-2.340l-3.600-3.600a2 2 0 0 1 2.830-2.820L7 15"/></svg></button>
+        <button id="btnHl" aria-label="형광펜" aria-pressed="false" title="형광펜 (H)"><svg viewBox="0 0 24 24"><path d="M4 20h7M14.500 4.500l5 5L11 18H6v-5z"/></svg></button>
+        <button id="btnMemo" aria-label="메모" aria-pressed="false" title="메모 (M)"><svg viewBox="0 0 24 24"><path d="M4 4h16v10l-6 6H4zM14 20v-6h6M8 9h8M8 13h3"/></svg></button>
+        <button id="btnMark" aria-label="책갈피" aria-pressed="false" title="책갈피"><svg viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></svg></button>
+      </div>
+      <span id="colors" class="dots" role="group" aria-label="색"></span>
+    </div>
+    <div class="trail">
+      <div class="grp">
+      <button id="btnMore" class="ic" aria-expanded="false" title="더 보기" aria-label="더 보기"><svg viewBox="0 0 24 24"><path d="M5 12h.010M12 12h.010M19 12h.010" stroke-width="3"/></svg></button>
+      </div>
+      <div class="win"><button data-win="min" title="최소화" aria-label="최소화"><svg viewBox="0 0 10 10"><path d="M0 5.500h10"/></svg></button><button data-win="max" title="최대화" aria-label="최대화"><svg viewBox="0 0 10 10"><path class="one" d="M.500.500h9v9h-9z"/><path class="two" d="M.500 2.500h7v7h-7zM2.500 2.500v-2h7v7h-2"/></svg></button><button data-win="close" title="닫기" aria-label="닫기"><svg viewBox="0 0 10 10"><path d="M.500.500l9 9M9.500.500l-9 9"/></svg></button></div>
+    </div>
+    <div id="menu" hidden>
+      <button id="btnLook"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14"/></svg><span></span><kbd>F</kbd></button>
+      <button id="btnTrim" role="switch" aria-checked="true" hidden><svg viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14"/></svg>여백 줄이기<i class="sw"></i></button>
+      <button id="btnFull"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>전체 화면<kbd>F11</kbd></button>
+      <button id="btnSet"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>설정</button>
+    </div>
+  </header>
+
+  <div class="mid">
+    <aside id="panel" hidden>
+      <div class="seg tabs" role="tablist">
+        <button role="tab" id="tabPages" aria-selected="true">쪽</button>
+        <button role="tab" id="tabMarks" aria-selected="false">책갈피</button>
+        <button role="tab" id="tabHl" aria-selected="false">형광펜</button>
+        <button role="tab" id="tabNotes" aria-selected="false">메모</button>
+      </div>
+      <div id="list"></div>
+    </aside>
+    <div class="stage-wrap">
+      <div id="stage"><div id="desk"><div id="book"></div></div></div>
+      <div id="zoomSide">
+        <div class="zcap" role="group" aria-label="확대와 축소">
+          <button id="btnOut" title="축소 (−)" aria-label="축소"><i class="ga">가</i><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <button id="btnZoom" class="num" title="화면에 맞추기 (0)">100%</button>
+          <button id="btnIn" title="확대 (+)" aria-label="확대"><i class="ga">가</i><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+        </div>
+        <button id="btnCenter" aria-label="가운데로" title="책을 화면 가운데로 (C)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+        <button id="btnType" aria-label="글자 모양" aria-expanded="false" title="글자 모양"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      </div>
+      <div id="type" role="group" aria-label="글자 모양" hidden><h3>글꼴</h3><div class="seg" data-k="font"><button value="serif">명조</button><button value="sans">고딕</button></div><h3>줄 간격</h3><div class="seg" data-k="gap"><button value="0">좁게</button><button value="1">보통</button><button value="2">넓게</button></div><h3>쪽 여백</h3><div class="seg" data-k="edge"><button value="0">좁게</button><button value="1">보통</button><button value="2">넓게</button></div></div>
+      <footer class="foot">
+        <button id="navPrev" class="ic" title="이전 장 (←)" aria-label="이전 장"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="slide"><div id="ticks"></div><input type="range" id="slider" min="0" value="0" aria-label="쪽 이동"></div>
+        <button id="navNext" class="ic" title="다음 장 (→)" aria-label="다음 장"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      </footer>
+    </div>
+  </div>
+</main>
+
+<div id="grip"></div>
+<div id="pop" hidden></div>
+<dialog id="settings" class="dlg" aria-labelledby="setTitle">
+  <h2 id="setTitle">설정</h2>
+  <div class="opt"><span><b>보기</b><small>‘꽉 차게’는 표지와 여백, 단추를 숨기고 내용만 크게 보여 줍니다.<span class="by-mouse"> 읽는 중에 F 키로도 바뀝니다.</span></small></span>
+    <div id="look" class="seg" role="group" aria-label="보기"><button value="book">책처럼</button><button value="fill">꽉 차게</button></div></div>
+  <button id="btnCover" role="switch" aria-checked="true"><span><b>첫 쪽을 표지로</b><small id="coverFor"></small></span><i class="sw"></i></button>
+  <button id="setClose" class="primary">닫기</button>
+</dialog>
+<dialog id="ask" class="dlg"><form method="dialog"><h2></h2><p></p><input autocomplete="off" spellcheck="false"><div class="row"><button type="button" class="no">취소</button><button class="primary"></button></div></form></dialog>
+<dialog id="pic" aria-label="그림 크게 보기"></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="drop" hidden>여기에 놓으면 책이 열립니다</div>
+<input type="file" id="file" accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain" multiple hidden>
+
+<script src="lib/pdf.min.js"></script>
+<script src="lib/pdf-assets.js"></script>
+<script src="text.js"></script>
+<script src="app.js"></script>
+<script src="touch.js"></script>
+<script>navigator.serviceWorker?.register('sw.js').catch(console.error)</script>
+</body>
+</html>
